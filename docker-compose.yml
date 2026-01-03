@@ -1,0 +1,22 @@
+services:
+  langextract:
+    build: .
+    image: neosun/langextract:latest
+    container_name: langextract
+    ports:
+      - "0.0.0.0:${PORT:-8600}:8600"
+    environment:
+      - PORT=8600
+      - LANGEXTRACT_API_KEY=${LANGEXTRACT_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OLLAMA_HOST=${OLLAMA_HOST:-http://host.docker.internal:11434}
+    volumes:
+      - /tmp/langextract:/tmp/langextract
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8600/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3

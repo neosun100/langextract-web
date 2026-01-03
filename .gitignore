@@ -1,0 +1,56 @@
+# Byte-compiled / Cache files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / Packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Virtual Environments
+.env
+.venv
+env/
+venv/
+
+# IDE / Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test & Coverage
+.pytest_cache/
+.tox/
+htmlcov/
+.coverage
+
+# Logs
+*.log
+logs/
+
+# Local data
+/tmp/
+/test_output/
+
+# Secrets (use .env.example as template)
+.env.local
+.env.production
+secrets/
+*.key
+*.pem
+
+# Docker
+docker-compose.override.yml
+
+# Project specific
+benchmarks/benchmark_results/
+langextract_env/

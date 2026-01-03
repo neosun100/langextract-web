@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LangExtract - 结构化信息提取</title>
+    <style>
+        :root {
+            --bg: #f5f5f5; --card: #fff; --text: #333; --border: #ddd;
+            --primary: #4285f4; --success: #34a853; --error: #ea4335; --warn: #fbbc04;
+        }
+        .dark { --bg: #1a1a2e; --card: #16213e; --text: #eee; --border: #333; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 15px 20px; background: var(--card); border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        h1 { font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
+        .controls { display: flex; gap: 10px; align-items: center; }
+        select, button, input, textarea { padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text); font-size: 14px; }
+        button { cursor: pointer; transition: all 0.2s; }
+        button:hover { opacity: 0.85; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-primary { background: var(--primary); color: #fff; border: none; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
+        .card { background: var(--card); border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .card h3 { margin-bottom: 12px; font-size: 0.95rem; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+        textarea { width: 100%; min-height: 100px; resize: vertical; font-family: monospace; font-size: 13px; }
+        .params { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+        .param-group { display: flex; flex-direction: column; gap: 4px; }
+        .param-group label { font-size: 11px; color: #888; }
+        .param-group input, .param-group select { width: 100%; font-size: 13px; }
+        .progress-bar { height: 4px; background: var(--border); border-radius: 2px; margin: 10px 0; overflow: hidden; }
+        .progress-bar .fill { height: 100%; background: var(--primary); width: 0%; transition: width 0.3s; }
+        .status { font-size: 12px; color: #888; }
+        .extraction-item { padding: 10px; margin: 6px 0; background: var(--bg); border-radius: 6px; border-left: 4px solid var(--primary); }
+        .extraction-class { font-weight: 600; color: var(--primary); font-size: 12px; }
+        .extraction-text { font-family: monospace; margin: 4px 0; background: rgba(0,0,0,0.03); padding: 4px 8px; border-radius: 4px; font-size: 13px; }
+        .attributes { font-size: 11px; color: #666; }
+        #visualization { width: 100%; min-height: 400px; border: none; border-radius: 8px; background: #fff; }
+        .tabs { display: flex; gap: 5px; margin-bottom: 15px; }
+        .tab { padding: 8px 16px; border: none; background: var(--bg); border-radius: 6px 6px 0 0; cursor: pointer; }
+        .tab.active { background: var(--primary); color: #fff; }
+        .hidden { display: none; }
+        .dropzone { border: 2px dashed var(--border); border-radius: 8px; padding: 20px; text-align: center; cursor: pointer; transition: all 0.2s; margin-bottom: 10px; background: var(--bg); }
+        .dropzone:hover, .dropzone.dragover { border-color: var(--primary); background: rgba(66,133,244,0.05); }
+        .dropzone-icon { font-size: 1.5rem; }
+        .dropzone-text { font-size: 12px; color: #888; }
+        .dropzone input[type="file"] { display: none; }
+        .url-input { display: flex; gap: 8px; margin-bottom: 10px; }
+        .url-input input { flex: 1; }
+        .section-toggle { cursor: pointer; font-size: 12px; color: var(--primary); margin: 12px 0 8px; display: flex; align-items: center; gap: 5px; user-select: none; }
+        .section-toggle:hover { text-decoration: underline; }
+        .collapsible { display: none; padding-top: 8px; border-top: 1px solid var(--border); }
+        .collapsible.show { display: block; }
+        .hint { font-size: 10px; color: #999; margin-top: 2px; }
+        .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; background: var(--primary); color: #fff; margin-left: 5px; }
+        .badge.new { background: var(--success); }
+        
+        /* 介绍区域 */
+        .intro { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; padding: 20px; border-radius: 12px; margin-bottom: 20px; }
+        .intro h2 { font-size: 1.2rem; margin-bottom: 10px; }
+        .intro p { font-size: 13px; line-height: 1.6; opacity: 0.95; }
+        .intro-features { display: flex; flex-wrap: wrap; gap: 15px; margin-top: 15px; }
+        .intro-feature { background: rgba(255,255,255,0.15); padding: 10px 15px; border-radius: 8px; font-size: 12px; }
+        .intro-feature strong { display: block; margin-bottom: 3px; }
+        .intro-toggle { font-size: 12px; cursor: pointer; opacity: 0.8; }
+        .intro-toggle:hover { opacity: 1; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔍 LangExtract <span class="badge new">v1.2</span></h1>
+            <div class="controls">
+                <select id="language" onchange="setLanguage(this.value)">
+                    <option value="zh-CN">简体中文</option>
+                    <option value="en">English</option>
+                </select>
+                <button onclick="toggleTheme()">🌓</button>
+                <button onclick="toggleIntro()">❓ 帮助</button>
+                <a href="/docs" target="_blank"><button>📚 API</button></a>
+            </div>
+        </header>
+
+        <!-- 项目介绍 -->
+        <div class="intro" id="introSection">
+            <div style="display:flex;justify-content:space-between;align-items:start">
+                <div>
+                    <h2>📖 什么是 LangExtract？</h2>
+                    <p>LangExtract 是 <strong>Google 开源</strong>的结构化信息提取库，使用大语言模型 (LLM) 从非结构化文本中提取结构化数据。<br>
+                    只需提供几个示例 (Few-shot)，即可定义任意领域的提取任务，无需微调模型。</p>
+                </div>
+                <span class="intro-toggle" onclick="toggleIntro()">✕ 关闭</span>
+            </div>
+            <div class="intro-features">
+                <div class="intro-feature"><strong>🎯 精确源文定位</strong>每个提取结果映射回原文位置，支持高亮可视化</div>
+                <div class="intro-feature"><strong>📚 Few-shot 学习</strong>几个示例即可定义提取任务，无需训练</div>
+                <div class="intro-feature"><strong>📄 长文档优化</strong>分块处理 + 多轮提取，解决"大海捞针"问题</div>
+                <div class="intro-feature"><strong>🤖 多模型支持</strong>Gemini、GPT、Claude、Ollama 本地模型</div>
+            </div>
+            <p style="margin-top:15px;font-size:12px;opacity:0.8">
+                <strong>典型应用:</strong> 临床报告提取 (药物/剂量/症状) | 文学作品分析 (人物/情感/关系) | 合同文档结构化 | 实体关系抽取
+            </p>
+        </div>
+
+        <div class="grid">
+            <!-- 左侧：输入区 -->
+            <div class="card">
+                <h3>📄 输入文本 <span class="badge new">拖拽/URL</span></h3>
+                
+                <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+                    <div class="dropzone-icon">📁</div>
+                    <div class="dropzone-text">拖拽文件或点击选择 (.txt .md .html .json)</div>
+                    <input type="file" id="fileInput" accept=".txt,.md,.html,.json,.csv" onchange="handleFileSelect(event)">
+                </div>
+                
+                <div class="url-input">
+                    <input type="text" id="urlInput" placeholder="或输入 URL (网页/文本文件)">
+                    <button onclick="fetchUrl()" id="fetchBtn">🔗 获取</button>
+                </div>
+                
+                <textarea id="inputText" placeholder="或直接输入/粘贴文本...">Lady Juliet gazed longingly at the stars, her heart aching for Romeo. The night was cold and silent, but her love burned bright like the morning sun.</textarea>
+                <div class="hint">字符数: <span id="charCount">0</span></div>
+                
+                <h3 style="margin-top:12px">💡 提取指令 (Prompt)</h3>
+                <textarea id="promptText" style="min-height:60px">Extract characters, emotions, and relationships in order of appearance. Use exact text for extractions. Provide meaningful attributes for context.</textarea>
+                <div class="hint">定义要提取什么类型的信息，如何组织属性</div>
+
+                <h3 style="margin-top:12px">📋 Few-shot 示例 (JSON)</h3>
+                <textarea id="exampleJson" style="min-height:90px">[{
+  "text": "ROMEO. But soft! What light through yonder window breaks?",
+  "extractions": [
+    {"extraction_class": "character", "extraction_text": "ROMEO", "attributes": {"role": "protagonist"}},
+    {"extraction_class": "emotion", "extraction_text": "But soft!", "attributes": {"feeling": "wonder"}}
+  ]
+}]</textarea>
+                <div class="hint">示例驱动模型行为，extraction_text 应为原文精确片段</div>
+            </div>
+
+            <!-- 右侧：配置区 -->
+            <div class="card">
+                <h3>⚙️ 模型配置</h3>
+                <div class="params">
+                    <div class="param-group">
+                        <label>模型</label>
+                        <select id="modelSelect" onchange="onModelChange()">
+                            <option value="gemini-2.5-flash">Gemini 2.5 Flash ⭐</option>
+                            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+                            <option value="gpt-4o">GPT-4o</option>
+                            <option value="gpt-4o-mini">GPT-4o Mini</option>
+                            <option value="claude-3-5-sonnet-20241022">Claude 3.5 Sonnet</option>
+                            <option value="gemma2:2b">Gemma2 2B (Ollama)</option>
+                            <option value="custom">🔧 自定义</option>
+                        </select>
+                    </div>
+                    <div class="param-group" id="customModelGroup" style="display:none">
+                        <label>模型名称 (LiteLLM)</label>
+                        <input type="text" id="customModelId" placeholder="openai/gpt-4o">
+                        <div class="hint">格式: provider/model</div>
+                    </div>
+                    <div class="param-group">
+                        <label>API Key</label>
+                        <input type="password" id="apiKey" placeholder="留空用环境变量">
+                    </div>
+                    <div class="param-group">
+                        <label>API 端点 (可选)</label>
+                        <input type="text" id="baseUrl" placeholder="http://localhost:4000">
+                        <div class="hint">LiteLLM/OpenAI 兼容</div>
+                    </div>
+                </div>
+
+                <!-- 提取参数 -->
+                <div class="section-toggle" onclick="toggleSection('extractionParams')">▶ 提取参数 (性能/召回)</div>
+                <div class="collapsible" id="extractionParams">
+                    <div class="params">
+                        <div class="param-group">
+                            <label>max_char_buffer</label>
+                            <input type="number" id="maxCharBuffer" value="1000" min="100" max="10000">
+                            <div class="hint">每次推理字符数，小值更准但调用多</div>
+                        </div>
+                        <div class="param-group">
+                            <label>extraction_passes</label>
+                            <input type="number" id="extractionPasses" value="1" min="1" max="5">
+                            <div class="hint">提取轮数，多轮提高召回</div>
+                        </div>
+                        <div class="param-group">
+                            <label>max_workers</label>
+                            <input type="number" id="maxWorkers" value="10" min="1" max="50">
+                            <div class="hint">并行线程，加速不增成本</div>
+                        </div>
+                        <div class="param-group">
+                            <label>batch_length</label>
+                            <input type="number" id="batchLength" value="10" min="1" max="100">
+                            <div class="hint">每批块数，≥workers 最优</div>
+                        </div>
+                        <div class="param-group">
+                            <label>context_window_chars</label>
+                            <input type="number" id="contextWindow" value="" placeholder="可选">
+                            <div class="hint">跨块上下文，解决指代消解</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 生成参数 -->
+                <div class="section-toggle" onclick="toggleSection('generationParams')">▶ 生成参数 (模型行为)</div>
+                <div class="collapsible" id="generationParams">
+                    <div class="params">
+                        <div class="param-group">
+                            <label>temperature</label>
+                            <input type="number" id="temperature" value="0" min="0" max="2" step="0.1">
+                            <div class="hint">0=确定性，越高越随机</div>
+                        </div>
+                        <div class="param-group">
+                            <label>fence_output</label>
+                            <select id="fenceOutput">
+                                <option value="true">是 (```json)</option>
+                                <option value="false">否</option>
+                            </select>
+                            <div class="hint">代码块包裹输出</div>
+                        </div>
+                        <div class="param-group">
+                            <label>use_schema_constraints</label>
+                            <select id="useSchema">
+                                <option value="true">是 (Gemini)</option>
+                                <option value="false">否</option>
+                            </select>
+                            <div class="hint">结构化输出约束</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 对齐参数 -->
+                <div class="section-toggle" onclick="toggleSection('alignmentParams')">▶ 对齐参数 (精度/召回)</div>
+                <div class="collapsible" id="alignmentParams">
+                    <div class="params">
+                        <div class="param-group">
+                            <label>enable_fuzzy_alignment</label>
+                            <select id="fuzzyAlignment">
+                                <option value="true">是 (提高召回)</option>
+                                <option value="false">否 (严格匹配)</option>
+                            </select>
+                        </div>
+                        <div class="param-group">
+                            <label>fuzzy_threshold</label>
+                            <input type="number" id="fuzzyThreshold" value="0.75" min="0" max="1" step="0.05">
+                            <div class="hint">模糊匹配阈值 0-1</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 其他参数 -->
+                <div class="section-toggle" onclick="toggleSection('otherParams')">▶ 其他参数</div>
+                <div class="collapsible" id="otherParams">
+                    <div class="param-group" style="margin-bottom:10px">
+                        <label>additional_context (附加上下文)</label>
+                        <textarea id="additionalContext" style="min-height:50px" placeholder="可选：添加到提示词的额外信息"></textarea>
+                    </div>
+                    <div class="param-group">
+                        <label><input type="checkbox" id="debugMode"> 启用调试日志</label>
+                    </div>
+                </div>
+
+                <div style="margin-top:20px">
+                    <button class="btn-primary" onclick="runExtraction()" id="extractBtn" style="width:100%;padding:14px;font-size:15px">
+                        🚀 开始提取
+                    </button>
+                </div>
+
+                <div class="progress-bar"><div class="fill" id="progressFill"></div></div>
+                <div class="status" id="statusText">就绪</div>
+            </div>
+        </div>
+
+        <!-- 结果区 -->
+        <div class="card" style="margin-top:20px">
+            <div class="tabs">
+                <button class="tab active" onclick="showTab('extractions')">📊 提取结果</button>
+                <button class="tab" onclick="showTab('visualization')">🎨 可视化</button>
+                <button class="tab" onclick="showTab('json')">{ } JSON</button>
+            </div>
+            <div id="tab-extractions">
+                <div id="extractionsList"><p style="color:#888">运行提取后显示结果</p></div>
+            </div>
+            <div id="tab-visualization" class="hidden">
+                <iframe id="visualization"></iframe>
+            </div>
+            <div id="tab-json" class="hidden">
+                <textarea id="jsonOutput" style="min-height:300px" readonly></textarea>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            updateCharCount();
+            document.getElementById('inputText').addEventListener('input', updateCharCount);
+            setupDragDrop();
+        });
+
+        function updateCharCount() {
+            document.getElementById('charCount').textContent = document.getElementById('inputText').value.length.toLocaleString();
+        }
+
+        function toggleTheme() { document.body.classList.toggle('dark'); }
+        function toggleIntro() { document.getElementById('introSection').style.display = document.getElementById('introSection').style.display === 'none' ? 'block' : 'none'; }
+        
+        function toggleSection(id) {
+            const section = document.getElementById(id);
+            const toggle = section.previousElementSibling;
+            section.classList.toggle('show');
+            toggle.textContent = toggle.textContent.replace(/[▶▼]/, section.classList.contains('show') ? '▼' : '▶');
+        }
+
+        function onModelChange() {
+            const model = document.getElementById('modelSelect').value;
+            document.getElementById('customModelGroup').style.display = model === 'custom' ? 'block' : 'none';
+            // Ollama 模型自动调整
+            if (model.includes(':')) {
+                document.getElementById('fenceOutput').value = 'false';
+                document.getElementById('useSchema').value = 'false';
+            }
+        }
+
+        function showTab(name) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('[id^="tab-"]').forEach(t => t.classList.add('hidden'));
+            event.target.classList.add('active');
+            document.getElementById('tab-' + name).classList.remove('hidden');
+        }
+
+        function setProgress(pct, text) {
+            document.getElementById('progressFill').style.width = pct + '%';
+            document.getElementById('statusText').textContent = text;
+        }
+
+        function setupDragDrop() {
+            const dropzone = document.getElementById('dropzone');
+            ['dragenter', 'dragover'].forEach(e => dropzone.addEventListener(e, ev => { ev.preventDefault(); dropzone.classList.add('dragover'); }));
+            ['dragleave', 'drop'].forEach(e => dropzone.addEventListener(e, ev => { ev.preventDefault(); dropzone.classList.remove('dragover'); }));
+            dropzone.addEventListener('drop', ev => { if (ev.dataTransfer.files.length) handleFile(ev.dataTransfer.files[0]); });
+        }
+
+        function handleFileSelect(event) { if (event.target.files[0]) handleFile(event.target.files[0]); }
+
+        async function handleFile(file) {
+            setProgress(20, '读取文件...');
+            const formData = new FormData();
+            formData.append('file', file);
+            try {
+                const resp = await fetch('/api/upload', { method: 'POST', body: formData });
+                const data = await resp.json();
+                if (data.error) throw new Error(data.error);
+                document.getElementById('inputText').value = data.content;
+                updateCharCount();
+                setProgress(100, `已加载: ${data.filename} (${data.length.toLocaleString()} 字符)`);
+            } catch (e) { setProgress(0, '文件读取失败: ' + e.message); }
+        }
+
+        async function fetchUrl() {
+            const url = document.getElementById('urlInput').value.trim();
+            if (!url) return alert('请输入 URL');
+            document.getElementById('fetchBtn').disabled = true;
+            setProgress(20, '获取 URL...');
+            try {
+                const resp = await fetch('/api/fetch-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+                const data = await resp.json();
+                if (data.error) throw new Error(data.error);
+                document.getElementById('inputText').value = data.content;
+                updateCharCount();
+                setProgress(100, `已获取: ${data.length.toLocaleString()} 字符`);
+            } catch (e) { setProgress(0, 'URL 获取失败: ' + e.message); }
+            finally { document.getElementById('fetchBtn').disabled = false; }
+        }
+
+        async function runExtraction() {
+            const btn = document.getElementById('extractBtn');
+            btn.disabled = true;
+            setProgress(10, '准备中...');
+
+            try {
+                let examples;
+                try { examples = JSON.parse(document.getElementById('exampleJson').value); }
+                catch (e) { throw new Error('示例 JSON 格式错误: ' + e.message); }
+
+                const modelSelect = document.getElementById('modelSelect').value;
+                const modelId = modelSelect === 'custom' ? document.getElementById('customModelId').value : modelSelect;
+                if (!modelId) throw new Error('请指定模型名称');
+
+                setProgress(30, '发送请求...');
+
+                const payload = {
+                    text: document.getElementById('inputText').value,
+                    prompt: document.getElementById('promptText').value,
+                    examples: examples,
+                    model_id: modelId,
+                    max_char_buffer: parseInt(document.getElementById('maxCharBuffer').value),
+                    extraction_passes: parseInt(document.getElementById('extractionPasses').value),
+                    max_workers: parseInt(document.getElementById('maxWorkers').value),
+                    batch_length: parseInt(document.getElementById('batchLength').value),
+                    temperature: parseFloat(document.getElementById('temperature').value),
+                    fence_output: document.getElementById('fenceOutput').value === 'true',
+                    use_schema_constraints: document.getElementById('useSchema').value === 'true',
+                    enable_fuzzy_alignment: document.getElementById('fuzzyAlignment').value === 'true',
+                    fuzzy_alignment_threshold: parseFloat(document.getElementById('fuzzyThreshold').value),
+                    debug: document.getElementById('debugMode').checked
+                };
+
+                const apiKey = document.getElementById('apiKey').value;
+                if (apiKey) payload.api_key = apiKey;
+                const baseUrl = document.getElementById('baseUrl').value.trim();
+                if (baseUrl) payload.base_url = baseUrl;
+                const contextWindow = document.getElementById('contextWindow').value;
+                if (contextWindow) payload.context_window_chars = parseInt(contextWindow);
+                const additionalContext = document.getElementById('additionalContext').value.trim();
+                if (additionalContext) payload.additional_context = additionalContext;
+
+                const resp = await fetch('/api/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                setProgress(70, '处理结果...');
+                const data = await resp.json();
+                if (data.error) throw new Error(data.error);
+
+                renderExtractions(data.extractions);
+                document.getElementById('jsonOutput').value = JSON.stringify(data, null, 2);
+
+                setProgress(90, '生成可视化...');
+                const vizResp = await fetch('/api/visualize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ extractions: data.extractions, text: document.getElementById('inputText').value }) });
+                const vizData = await vizResp.json();
+                if (vizData.html) document.getElementById('visualization').srcdoc = vizData.html;
+
+                setProgress(100, `✅ 完成! 提取 ${data.count} 个实体 (${data.model})`);
+            } catch (e) {
+                setProgress(0, '❌ 错误: ' + e.message);
+                console.error(e);
+            } finally { btn.disabled = false; }
+        }
+
+        function renderExtractions(extractions) {
+            const container = document.getElementById('extractionsList');
+            if (!extractions?.length) { container.innerHTML = '<p style="color:#888">暂无结果</p>'; return; }
+            const colors = ['#4285f4', '#34a853', '#fbbc04', '#ea4335', '#9c27b0', '#00bcd4'];
+            const classColors = {};
+            let colorIdx = 0;
+            container.innerHTML = extractions.map(e => {
+                if (!classColors[e.extraction_class]) classColors[e.extraction_class] = colors[colorIdx++ % colors.length];
+                const color = classColors[e.extraction_class];
+                return `<div class="extraction-item" style="border-left-color:${color}">
+                    <span class="extraction-class" style="color:${color}">[${e.extraction_class}]</span>
+                    ${e.start_index !== null ? `<span style="font-size:10px;color:#999"> @${e.start_index}-${e.end_index}</span>` : ''}
+                    <div class="extraction-text">"${escapeHtml(e.extraction_text)}"</div>
+                    ${e.attributes && Object.keys(e.attributes).length ? `<div class="attributes">${JSON.stringify(e.attributes)}</div>` : ''}
+                </div>`;
+            }).join('');
+        }
+
+        function escapeHtml(text) { const div = document.createElement('div'); div.textContent = text; return div.innerHTML; }
+        function setLanguage(lang) { /* TODO: i18n */ }
+    </script>
+</body>
+</html>
